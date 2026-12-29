@@ -6,6 +6,12 @@ import sqlite3
 
 
 def audit(metrics):
+    required = {f'recall_zone_{i}' for i in range(5)} | {'distance_shift_sd', 'recall_gap'}
+    missing = required.difference(metrics)
+    if missing:
+        raise ValueError('Missing metrics: ' + ', '.join(sorted(missing)))
+    if any(metrics[k] is None or not isfinite(metrics[k]) for k in required):
+        raise ValueError('Invalid or nonfinite audit metrics')
     values = [metrics[f'recall_zone_{i}'] for i in range(5)]
     if not all(0 <= v <= 1 for v in values):
         raise ValueError('Invalid recall')
@@ -13,8 +19,6 @@ def audit(metrics):
     if not isclose(gap, metrics['recall_gap'], abs_tol=1e-8):
         raise ValueError('Logged recall gap disagrees with zone scores')
     drift = metrics['distance_shift_sd']
-    if not isfinite(drift):
-        raise ValueError('Invalid drift measurement')
     return {'lowest_recall_zone': values.index(min(values)), 'gap_pp': round(100*gap,2),
             'distance_shift_sd': round(drift,3)}
 
@@ -31,9 +35,17 @@ def history(path):
             raise ValueError('No completed synthetic delivery experiments')
         for (run_id,) in runs:
             metrics = dict(db.execute('SELECT key,value FROM latest_metrics WHERE run_uuid=?', (run_id,)))
-            yield run_id, audit(metrics)
+            try:
+                report = audit(metrics)
+            except ValueError as exc:
+                report = {'error': str(exc)}
+            yield run_id, report
 
 
 if __name__ == '__main__':
+    failed = False
     for identifier, report in history(Path('demo_runs.db')):
         print(identifier, report)
+        failed |= 'error' in report
+    if failed:
+        raise SystemExit(1)
