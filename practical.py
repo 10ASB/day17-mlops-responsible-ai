@@ -1,4 +1,7 @@
-"""Install mlflow-skinny shap scikit-learn numpy. Local SQLite experiment on synthetic orders."""
+"""Local SQLite experiment on synthetic orders.
+Install with python -m pip install mlflow-skinny sqlalchemy alembic shap scikit-learn numpy
+Run python practical.py followed by python audit_runs.py.
+"""
 import numpy as np
 import mlflow
 import shap
