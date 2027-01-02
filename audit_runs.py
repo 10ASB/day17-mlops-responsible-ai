@@ -10,7 +10,7 @@ def audit(metrics):
     missing = required.difference(metrics)
     if missing:
         raise ValueError('Missing metrics: ' + ', '.join(sorted(missing)))
-    if any(metrics[k] is None or not isfinite(metrics[k]) for k in required):
+    if any(not isinstance(metrics[k], (int, float)) or not isfinite(metrics[k]) for k in required):
         raise ValueError('Invalid or nonfinite audit metrics')
     values = [metrics[f'recall_zone_{i}'] for i in range(5)]
     if not all(0 <= v <= 1 for v in values):
